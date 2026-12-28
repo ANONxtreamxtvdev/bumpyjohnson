@@ -1,0 +1,34 @@
+# HTTPS in front of the panel (Caddy gets and renews Let's Encrypt certificates
+# itself). Copy to /etc/caddy/Caddyfile, replace the names, then set
+# behind_local_proxy = true in both [http] and [client] of /etc/panel/panel.toml.
+#
+# Choose ONE of the two "panel" blocks below.
+
+# Option A: admin AND resellers on the domain (https://panel.example.com for
+# admins, /r/login for resellers). Protected by password + two-factor; also
+# turn on Settings -> Admin IP allowlist with your own IP.
+panel.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Option B: resellers only. The admin side is not published; admins use the
+# SSH tunnel (see docs/install-and-update.md). Delete option A to use this.
+# panel.example.com {
+# 	encode zstd gzip
+# 	header Strict-Transport-Security "max-age=31536000"
+# 	@reseller path /r /r/* /api/r/* /assets/* /favicon.svg
+# 	handle @reseller {
+# 		reverse_proxy 127.0.0.1:8080
+# 	}
+# 	handle {
+# 		redir * /r/login
+# 	}
+# }
+
+# Customer apps: plain http (what most IPTV apps expect) and https, both to the
+# app port. Apps use http://tv.example.com with a line's login.
+http://tv.example.com, https://tv.example.com {
+	reverse_proxy 127.0.0.1:8081
+}

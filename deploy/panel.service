@@ -1,0 +1,47 @@
+[Unit]
+Description=IPTV panel (main server)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=panel
+Group=panel
+ExecStart=/opt/panel/current/panel --config /etc/panel/panel.toml
+Restart=on-failure
+RestartSec=3
+Environment=RUST_LOG=info
+LimitNOFILE=65536
+
+# Hardening: the service can read its program and settings, talk to
+# PostgreSQL over the local socket and the network, and nothing else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+# /var/lib/panel (backups) is the only place it may write.
+StateDirectory=panel
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target
