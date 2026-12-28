@@ -31,6 +31,8 @@ RELEASE="/opt/panel/releases/$VERSION"
 
 say "installing PostgreSQL (from the distribution's own repository)"
 export DEBIAN_FRONTEND=noninteractive
+# Ubuntu's needrestart would print a long "restarting services" list here; skip it.
+export NEEDRESTART_SUSPEND=1
 apt-get update -qq
 apt-get install -y -qq postgresql >/dev/null
 systemctl enable --now postgresql >/dev/null
@@ -83,7 +85,7 @@ else
     echo "    keeping existing /etc/panel/panel.toml"
 fi
 if [ ! -f /etc/panel/key ]; then
-    "$RELEASE/panelctl" gen-key /etc/panel/key
+    "$RELEASE/panelctl" gen-key /etc/panel/key >/dev/null
     echo "    new encryption key created. BACK UP /etc/panel/key: without it, stored line passwords and stream sources cannot be read."
 else
     echo "    keeping existing /etc/panel/key"

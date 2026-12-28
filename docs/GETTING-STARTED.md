@@ -58,7 +58,18 @@ First thing on a new server, bring it up to date (it can take a few minutes):
 apt update && apt -y upgrade
 ```
 
-If it says a restart is needed, run `reboot`, wait a minute and connect again.
+If a purple screen asks which services to restart, just press **Enter**. If it
+says a restart is needed, run `reboot`, wait a minute and connect again.
+
+> **Quickest way:** one command does sections 3 and 4 for you. It downloads the
+> newest release, checks it and runs the installer:
+>
+> ```
+> curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash
+> ```
+>
+> When it ends with **"Panel … is running"**, carry on at *"Now create your
+> admin account"* in section 4. The manual steps below do the same thing.
 
 ## 3. The install packages
 
@@ -286,15 +297,16 @@ replacing them means setting up every load balancer again.
    ```
 2. **In the panel:** Servers → Load balancers → **Add a load balancer** (or
    `panelctl server add lb1`). Copy the one-time code; it works for 15 minutes.
-3. **On the load balancer**, with the lb files in `/root/`:
+3. **On the load balancer**, one command (downloads, checks and installs the
+   newest release), then the firewall:
    ```
-   cd /root
-   tar -xzf lb-<version>.tar.gz
-   bash lb-<version>/deploy/lb-install.sh lb-<version>.tar.gz '<code>' http://<LB IP or name>
+   curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash -s -- lb '<code>' http://<LB IP or name>
    ufw allow 22/tcp
    ufw allow 80/tcp
    ufw enable
    ```
+   Or by hand, with the lb files in `/root/`: `cd /root`, `tar -xzf lb-<version>.tar.gz`,
+   then `bash lb-<version>/deploy/lb-install.sh lb-<version>.tar.gz '<code>' http://<LB IP or name>`.
    For transcoding or rtmp/udp sources, also run `apt install -y ffmpeg` on it.
 4. **In the panel:** click **Approve** next to it (or
    `panelctl server approve lb1`). Within about 10 seconds it shows as online.
@@ -320,9 +332,20 @@ replacing them means setting up every load balancer again.
 
 **Alerts:** the panel checks once a minute for a load balancer that stopped
 reporting, a channel down for a while, a disk filling up, "under attack" left
-on, and many failed admin sign-ins. The number of open alerts shows at the top
+on, many failed admin sign-ins, and a provider account about to expire or no
+longer answering. The number of open alerts shows at the top
 of every page; **Alerts** lists them, and lets you change when each one is
 raised. An alert disappears by itself as soon as the problem is gone.
+
+**Providers** (Content → Providers): add the IPTV accounts your channels come
+from, as an Xtream login or an M3U link. The panel reads the account first (a
+wrong login is refused straight away), then every few hours: expiry date,
+connections in use, and the full channel list. Logins are stored encrypted and
+only the host is shown. **Search all providers** finds a channel across every
+account at once; **Test** checks a link answers with video right now, and with
+one of your channels chosen, **Use as main** or **Add as backup** puts it on that
+channel. The 🔍 button on each row of Channels opens this search for that
+channel. Removing a provider leaves sources already copied to channels as they are.
 
 **Dashboard:** connections and lines watching now, channels running and down, and total
 network output and input; a card for the main server and each load balancer
@@ -358,7 +381,14 @@ keep their XUI passwords.
 
 ## 12. Updating
 
-Copy the new package and its `.sha256` to the same folders, then:
+The quickest way, on each server (it gets the newest release and updates):
+
+```
+curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash              # main server
+curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash -s -- lb     # each load balancer
+```
+
+Or by hand: copy the new package and its `.sha256` to the same folders, then:
 
 ```
 panel-update /root/panel-packages/panel-<new-version>.tar.gz     # main server

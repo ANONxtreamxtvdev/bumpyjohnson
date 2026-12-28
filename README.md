@@ -11,7 +11,16 @@ don't run it for real customers yet.
 
 ## Install
 
-Download the four files from the newest **Release** (right side of this page):
+**Quickest:** on a fresh Ubuntu 24.04 or Debian 12 server, as root:
+
+```
+curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash
+```
+
+Then `panelctl admin create <name>` and follow
+[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) from "Now create your admin account".
+
+**Or by hand:** download the four files from the newest **Release** (right side of this page):
 
 ```
 panel-<version>.tar.gz   panel-<version>.tar.gz.sha256   (main server)
