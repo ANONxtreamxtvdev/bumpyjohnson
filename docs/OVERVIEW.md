@@ -13,7 +13,7 @@ to the audit trail was designed for the attacks older panels fell to.
 | **0** | ffmpeg processes for plain TS and HLS channels |
 | **1×** | source pull per channel per load balancer, whatever the viewer count |
 | **~0.02 s** | to first byte on a warm channel (lab test), starting on a keyframe |
-| **120+** | automated tests, each on its own throwaway database |
+| **150+** | automated tests, each on its own throwaway database |
 
 ---
 
@@ -36,6 +36,8 @@ flowchart LR
 - New viewers join on the last keyframe, so the picture comes up at once.
 - HLS segments are cut in-process, only while someone watches HLS. Catch-up
   writes the same segments to disk.
+- An always-on channel runs on one load balancer, not on all of them; viewers
+  join the copy that is already running.
 
 | Concern | Process per channel (classic) | Native relay (this panel) |
 |---|---|---|
@@ -71,6 +73,19 @@ balancer holds only its own key and may ask main a few narrow questions.
   catch-up recording. Heartbeat every 10 s; if main is briefly unreachable,
   viewers it approved in the last 5 minutes can reconnect.
 
+**Running it**
+
+- **Install and update in one line:** `curl -fsSL …/get.sh | bash` finds the
+  newest release, checks its SHA-256 and installs, or updates if the panel is
+  already there.
+- **Load balancers from the panel:** *Add a load balancer* gives a one-time
+  install command, or installs it over SSH for you. Updates are pushed from the
+  same screen.
+- **Dashboard:** a card per server with CPU, memory and disk, a 24-hour
+  network chart, lines watching now and lines expiring soon.
+- **Backups:** daily database backups kept for the number of days you choose;
+  back up now, download or delete from the panel.
+
 ---
 
 ## 03 · Security, layer by layer
@@ -81,11 +96,11 @@ balancer holds only its own key and may ask main a few narrow questions.
 | **Secrets at rest** | Line passwords, stream sources, guide URLs and 2FA secrets are AES-256-GCM encrypted. The key lives in a root-only file, so a database dump alone reveals nothing. Lists show only a source's host. |
 | **Audit trail** | Every change and every refused attempt is logged. Rows are chained with SHA-256 and the database refuses UPDATE and DELETE, so `panelctl audit verify` detects edited, removed or inserted rows, even by someone with full database rights. |
 | **SQL** | Every query is checked against the real schema at compile time (sqlx). Queries built from strings are refused by the build, which rules out the injection class older panels shipped with. |
-| **Automatic blocking** | Password guessing and request floods block an address for longer each repeat: 15 min, 1 h, 6 h, 1 day, 1 week. Every load balancer gets the list within seconds. Trusted lines, shared mobile addresses and a never-block list are protected; blocking never alters a line. |
+| **Automatic blocking** | Password guessing and request floods block an address for longer each repeat: 15 min, 1 h, 6 h, 1 day, 1 week. Every load balancer gets the list within seconds. Trusted lines, shared mobile addresses and a never-block list are protected; blocking never alters a line. Flood blocks record what the address asked for most. |
 | **Under attack** | One switch tightens every limit at once, pauses free trials and shows a banner until it's turned off. Also available from SSH. |
 | **Outbound fetches** | Playlist and guide downloads refuse loopback and private networks, so the panel can't be used to probe its own server. Size caps on everything downloaded. |
 | **Service sandbox** | Both services run as no-login users under systemd with `ProtectSystem=strict`, `NoNewPrivileges`, `MemoryDenyWriteExecute` and a system-call filter. |
-| **Updates** | Packages are checked against their SHA-256 before install; the database is backed up first; a failed start rolls back by itself, and `panel-update --rollback` does it by hand. |
+| **Updates** | Packages are checked against their SHA-256 before install; the database is backed up first; a failed start rolls back by itself, and `panel-update --rollback` does it by hand. Load balancers updated from the panel go through the same check. |
 
 ---
 
@@ -95,7 +110,10 @@ balancer holds only its own key and may ask main a few narrow questions.
 - **Admin sign-in:** Argon2id passwords, two-factor, backup codes, IP allowlist, recovery commands.
 - **Business:** resellers and sub-resellers, credits with a permanent history, packages, bouquets, categories, channels, lines, bulk actions, reseller panel.
 - **App API:** `player_api.php`, `get.php`, playlist links per line, compressed playlists and guides.
-- **Load balancers:** signed link to main, relay without ffmpeg, HLS, connection limits, automatic blocking, under-attack switch, Servers screen.
+- **Load balancers:** signed link to main, relay without ffmpeg, HLS, connection limits, automatic blocking, under-attack switch, Servers screen; added and updated from the panel.
+- **Providers:** Xtream and M3U accounts with their expiry, connections and channel lists; search every provider at once, test a link, use it as a channel's main or backup source; alerts for expiring or failing providers.
+- **Dashboard and backups:** live server cards and network chart; daily database backups with retention.
+- **Channels at scale:** pages of up to 500, select all matching, bulk edit and delete, uptime, logos, guide marks and measured stream info.
 - **Guide and transcoding:** XMLTV import with matching; ffmpeg only for chosen channels.
 - **XUI import:** choose the parts, preview first; resellers keep their passwords.
 - **Films, series, catch-up:** relayed with seeking or copied to the load balancer; catch-up recording per channel.
