@@ -220,6 +220,10 @@ In PuTTY: load your session → *Connection → SSH → Tunnels* → Source port
 1. Sign in with the admin you created. The panel asks you to scan a QR code
    with your authenticator app, then shows **10 backup codes**. Save them
    somewhere other than your phone: they are your way in if the phone is lost.
+   At later sign-ins, tick **Trust this browser** under the code: that browser
+   then skips the code for 30 days (still with the password, and only from an
+   allowed IP). **My account → Trusted browsers** lists them and forgets them;
+   changing the password or two-factor forgets them all.
 2. **System → Settings → Admin IP allowlist**: add your own IP (the page shows it). The
    admin sign-in then works only from there. If your home IP changes,
    `panelctl allowlist off` on the server turns it off.
@@ -239,9 +243,35 @@ In this order, all in the admin panel:
 4. **Content → EPG** (programme guide): add an XMLTV address, then **Find
    matches** to link channels to it.
 5. **Content → Films and series** (optional): a film is a title plus a direct
-   video link.
+   video link. **Import…** adds many at once:
+   - *From a provider*: reads an Xtream provider's film and series lists
+     (Content → Providers); each series' episodes are read during the import.
+     An M3U provider's playlist is read like a playlist.
+   - *From a playlist*: a link, a file or pasted text. Films are found by
+     `/movie/` links or video files (.mp4, .mkv…), episodes by `/series/`
+     links or names like "Show S01E02"; live channels are skipped.
+   - **Check** shows the groups found; untick the ones you don't want.
+     Groups can become categories, and everything can go into a bouquet.
+   - Titles already in the panel are skipped, so importing again later only
+     adds what is new.
+   - Optional: missing posters, plots, years and genres from TMDb, with your
+     own free key (themoviedb.org → Settings → API). Only titles and years
+     are sent there; the key is stored encrypted.
+   - The import runs in the background; the window shows its progress and
+     can be closed.
+   - **Keep in sync** (provider imports): the same import re-runs every 3 to
+     48 hours and adds what the provider uploaded since. Groups you unticked
+     stay out; groups the provider adds later come in. The import window
+     lists synced providers with **run now**, **pause** and **stop**.
 6. **Customers → Packages**: what a line gets (bouquets, days, connections,
    price in credits). Trial packages are counted in hours.
+
+**Watching in the panel.** 👁 on a channel row, or **Watch** on a film or
+episode, plays it in the browser. It plays from a load balancer like any
+viewer (so it also tests the source), with a 15-minute pass that only your
+own sign-in can use; it never uses a customer line or its connections.
+Browsers cannot play every format: H.265 channels and some film files
+(for example .mkv or .avi) may play in apps but not here.
 
 **Running channels.** Each channel row has buttons: ▶ start, ■ stop (closes
 everyone watching and refuses viewers until started again), ↻ restart
@@ -253,6 +283,10 @@ In the edit window:
   load balancer (the least busy, or the first online of the ones you chose),
   which all its viewers are sent to; it moves only if that one goes offline.
 - **App name sent to the source**: for sources that only answer certain apps.
+- **Audio delay (lip-sync)**: when a source's sound and picture don't match,
+  shift the sound by up to ±2000 ms (negative if lips move before the words).
+  Load balancers adjust the sound's timestamps as they relay, without ffmpeg;
+  saving restarts the channel on its load balancers.
 - **Load balancers**: *any* sends each viewer to a load balancer already
   running the channel (one copy from the source), or else the least busy. Tick some
   to keep a channel on them only (for example UK channels on a UK server);
@@ -359,6 +393,22 @@ Then click **Approve**.
   to flip the order.
 - **Bulk action → Allow only these apps** locks the matching lines to the app
   names (user agents) you list, one per line; an empty list allows any app.
+- **Networks (System → Security → Blocked networks)**: click **Download the
+  free database** once (DB-IP "IP to ASN Lite", kept up to date monthly; or copy
+  a MaxMind GeoLite2-ASN file to `/var/lib/panel/geo/asn.mmdb`). Then you can
+  block whole providers by AS number or by one of their IP addresses, or every
+  common hosting company with one click. Trusted lines and never-block
+  addresses are exempt. Lookups never leave the server.
+- **ISP lock** on a line (or Bulk action → Turn on ISP lock): the line works
+  only from the internet provider it first connects from; the line's window
+  shows which one, with a **Reset** for when the customer changes provider.
+  Without the database, neither network blocks nor ISP locks are checked.
+- **Customers → Possible restreamers** lists lines whose last 7 days look like
+  a server rather than a household, with the reasons: watched from a hosting
+  network, played by a tool such as ffmpeg or a media server, one connection
+  open 12 hours or more, watching around the clock, many providers or
+  addresses. It changes nothing by itself; mark known restreamers as
+  **Trusted** to leave them off the list, or open or disable a line from there.
   **Logs → Refused sign-ins** shows the names apps really send.
 
 **Alerts:** the panel checks once a minute for a load balancer that stopped
@@ -493,7 +543,7 @@ the commands above.
 | Installer: "supported: Ubuntu 24.04 or Debian 12" | reinstall the server with Ubuntu 24.04 from your provider's control panel |
 | `panelctl: command not found` | the install did not finish; run the install command again (it is safe to repeat) |
 | HTTPS page does not load | check the DNS records point at the server and are **grey cloud**; then `journalctl -u caddy -n 50` |
-| An app says "wrong login" for a good line | the line is disabled or expired, or the app is blocked under System → Security → Blocked apps |
+| An app says "wrong login" for a good line | the line is disabled or expired, or the app is blocked under System → Security → Blocked apps; Logs → Refused sign-ins shows "network blocked" or "ISP lock" when those refused it |
 | Channels list but don't play | no load balancer online yet (Servers → Load balancers), or the channel's source is down |
 
 Everything the installer and the panel do is in the logs: `journalctl -u panel -n 100`.

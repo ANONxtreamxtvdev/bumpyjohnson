@@ -11,9 +11,10 @@ main server.
 
 Only SELECT queries; XUI is not changed. The file (`/root/xui-export-*.jsonl`,
 readable by root only) holds resellers (not admins), packages, bouquets, live
-categories, live channels and lines. It never holds servers or load
-balancers, admin accounts, settings, logs, activity, IP history, blocked
-lists or emails. **It holds customer logins**: copy it only to your own new
+categories, live channels and lines, plus each server's number and name and
+which channels ran on it (no addresses or logins). It never holds server
+addresses or logins, admin accounts, settings, logs, activity, IP history,
+blocked lists or emails. **It holds customer logins**: copy it only to your own new
 main server and delete it from both servers after the import.
 
 ## 2. Import (on the new main server)
@@ -26,6 +27,12 @@ main server and delete it from both servers after the import.
 
 The preview does the whole import and undoes it, so it shows exactly what
 `--apply` will do. Running it again skips everything already imported.
+
+**Server slots.** XUI's servers become empty slots under Servers → Load
+balancers, each with its channels. When you add a load balancer, choose
+"Takes the place of" (or "Fill slot" on an existing one): once it is online,
+that slot's channels are placed on it, the old parent server first. Channels
+whose slots are all still empty play on any load balancer meanwhile.
 
 What changes to fit:
 

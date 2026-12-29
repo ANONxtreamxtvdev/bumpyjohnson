@@ -3,8 +3,10 @@
 # queries; nothing in XUI changes.
 #
 # Exported: resellers (not admins), reseller groups, packages, bouquets, live
-# categories, live channels (name, logo, EPG id, category, order) and lines.
-# Never exported: servers / load balancers, admin accounts, settings, logs,
+# categories, live channels (name, logo, EPG id, category, order), lines, and
+# server slots: each server's number and name and which channels ran on it
+# (no addresses, passwords or keys), so channels keep their places.
+# Never exported: server addresses or logins, admin accounts, settings, logs,
 # activity, IP history, blocked lists, emails. Channel source addresses only
 # with --with-sources (for a full move).
 #
@@ -66,6 +68,9 @@ if [ "$SOURCES" = 1 ]; then SRC="'sources',COALESCE(stream_source,'[]'),"; else 
 q "SELECT JSON_OBJECT('t','stream','id',id,'name',stream_display_name,'categories',COALESCE(category_id,'[]'),
       'logo',COALESCE(stream_icon,''),'epg_id',COALESCE(channel_id,''),$SRC 'order',COALESCE(\`order\`,0))
    FROM streams WHERE type = 1"
+q "SELECT JSON_OBJECT('t','server','id',id,'name',COALESCE(server_name,''),'is_main',COALESCE(is_main,0)) FROM servers"
+q "SELECT JSON_OBJECT('t','stream_server','stream',ss.stream_id,'server',ss.server_id,'parent',COALESCE(ss.parent_id,0))
+   FROM streams_servers ss JOIN streams s ON s.id = ss.stream_id WHERE s.type = 1"
 q "SELECT JSON_OBJECT('t','line','id',id,'owner',member_id,'username',username,'password',password,
       'expires',exp_date,'admin_enabled',admin_enabled,'enabled',enabled,
       'admin_notes',COALESCE(admin_notes,''),'reseller_notes',COALESCE(reseller_notes,''),
