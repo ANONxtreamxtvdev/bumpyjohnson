@@ -1,0 +1,7 @@
+[Unit]
+Description=Install a load-balancer update ordered by the panel (signature checked)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lb-self-update
+TimeoutStartSec=15min

@@ -249,16 +249,32 @@ everyone watching and refuses viewers until started again), ↻ restart
 In the edit window:
 
 - **Runs**: *On demand* starts a channel when someone watches and stops it
-  30 seconds after the last viewer; *Always on* keeps it running.
+  30 seconds after the last viewer; *Always on* keeps it running on **one**
+  load balancer (the least busy, or the first online of the ones you chose),
+  which all its viewers are sent to; it moves only if that one goes offline.
 - **App name sent to the source**: for sources that only answer certain apps.
-- **Load balancers**: *any* sends each viewer to the least busy one. Tick some
+- **Load balancers**: *any* sends each viewer to a load balancer already
+  running the channel (one copy from the source), or else the least busy. Tick some
   to keep a channel on them only (for example UK channels on a UK server);
   with **In this order** the first online one gets every viewer and the
   others are backups.
 
+The list shows each channel's logo, category, source (by provider name when
+it comes from one in **Content → Providers**), viewers, **uptime** (green;
+amber when on a backup source), a guide mark (green: programmes; grey: an
+EPG id with no programmes) and what the load balancer measures: bitrate,
+picture size, codecs, frames per second and **speed**. Speed is 1.00x when
+the source keeps up; below that (shown in red) the source is struggling.
+Filter by load balancer or by status (running, on backup, down, stopped,
+turned off, idle, no source, no guide data).
+
 **Channel order…** puts the channels of a category in the order apps show
 them (drag, arrows, or A → Z). Tick channels and **Change selected…** to change
-many at once, including the app name, load balancers, or start / stop.
+many at once, including the app name, load balancers, or start / stop, or
+**Delete selected…** to remove them. Search by name or pick a category first;
+the box at the top of the list selects the page shown (50, 100, 200 or 500 per
+page), and **Select all N matching channels** selects every channel the search
+found.
 **Logs → Most watched** ranks channels by hours watched.
 
 **Tools → Quick tools**: restart running or down channels, start or stop all,
@@ -291,25 +307,40 @@ replacing them means setting up every load balancer again.
 
 ### For each load balancer
 
-1. **On the main server**, let it reach port 8443, and only it:
-   ```
-   ufw allow from <LB IP> to any port 8443 proto tcp
-   ```
-2. **In the panel:** Servers → Load balancers → **Add a load balancer** (or
-   `panelctl server add lb1`). Copy the one-time code; it works for 15 minutes.
-3. **On the load balancer**, one command (downloads, checks and installs the
-   newest release), then the firewall:
-   ```
-   curl -fsSL https://raw.githubusercontent.com/ANONxtreamxtvdev/bumpyjohnson/main/deploy/get.sh | bash -s -- lb '<code>' http://<LB IP or name>
-   ufw allow 22/tcp
-   ufw allow 80/tcp
-   ufw enable
-   ```
-   Or by hand, with the lb files in `/root/`: `cd /root`, `tar -xzf lb-<version>.tar.gz`,
-   then `bash lb-<version>/deploy/lb-install.sh lb-<version>.tar.gz '<code>' http://<LB IP or name>`.
-   For transcoding or rtmp/udp sources, also run `apt install -y ffmpeg` on it.
-4. **In the panel:** click **Approve** next to it (or
-   `panelctl server approve lb1`). Within about 10 seconds it shows as online.
+A new server with Ubuntu 24.04 or Debian 12. Open the panel **at its public
+address** (your domain, not a tunnel), then Servers → Load balancers →
+**Add a load balancer**. Give it a name and its IP, and pick one way:
+
+- **Copy one command (recommended).** The panel shows one line to paste into
+  the new server's terminal, as root or with `sudo`:
+  ```
+  curl -fsSL 'https://panel.<your-domain>/install-lb/<one-time link>' | sudo bash
+  ```
+  The link works once, for 60 minutes. It installs curl, ffmpeg and the
+  firewall, downloads the load balancer from your panel (checking its
+  checksum), joins, and turns on the firewall with only SSH and port 80 open.
+  Your server password never leaves your hands.
+- **Install over SSH.** Enter the SSH port, user and password (or a private
+  key), click **Check the server** and compare the host key fingerprint with
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server (or your
+  host's console). Tick **This is my server**, then **Install**, and follow
+  the progress live. The password or key is used once to sign in and is then
+  forgotten: it is never saved, logged or shown again. A user other than
+  root needs `sudo`.
+
+Either way, with **Approve it automatically** ticked, the load balancer is
+online as soon as it joins from that IP; otherwise click **Approve** next to
+it. The main server's firewall opens port 8443 to that IP by itself (the
+installer sets up a small helper for this); revoking a load balancer closes
+it again.
+
+**By hand**, if you prefer: *Advanced: only a joining code* on the same
+screen (or `panelctl server add lb1`) gives a code valid for 15 minutes. On
+the main server run `ufw allow from <LB IP> to any port 8443 proto tcp`; on
+the load balancer, with the lb files in `/root/`: `tar -xzf lb-<version>.tar.gz`,
+then `bash lb-<version>/deploy/lb-install.sh lb-<version>.tar.gz '<code>' http://<LB IP or name>`,
+`apt install -y ffmpeg`, and `ufw allow 22/tcp && ufw allow 80/tcp && ufw enable`.
+Then click **Approve**.
 
 ## 10. Lines and resellers
 
@@ -399,6 +430,16 @@ panel-update --rollback                                          # if needed
 cd /root && tar -xzf lb-<new-version>.tar.gz
 bash lb-<new-version>/deploy/lb-install.sh lb-<new-version>.tar.gz   # each load balancer
 ```
+
+**Load balancers from the panel:** after updating the main server, open
+Servers → Load balancers. Each one shows its version, and **update available**
+when it is older than the one the panel hands out. Click **Update** on one, or
+**Update all load balancers**: they update one at a time, each must come back
+online with the new version before the next starts, and if one fails it goes
+back to its previous version by itself and the rest are left alone. Viewers on
+the one updating are cut off for a few seconds; their apps reconnect.
+**Roll back** puts a load balancer back on the version it had before.
+(Load balancers installed before this feature need one update by hand first.)
 
 The main server's database is backed up before every update into
 `/var/backups/panel` (the newest 10 are kept).

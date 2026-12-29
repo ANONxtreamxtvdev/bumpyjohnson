@@ -40,6 +40,13 @@ tar -C "$TMP" -xzf "$PKG"
 install -d -m 755 "$RELEASE"
 install -m 755 "$TMP/lb-$VERSION/lb" "$RELEASE/lb"
 install -m 644 "$TMP/lb-$VERSION/deploy/lb.service" /etc/systemd/system/lb.service
+# Updates from the panel: a root helper that checks main's signature first.
+if [ -f "$TMP/lb-$VERSION/deploy/lb-self-update.sh" ]; then
+    install -m 755 "$TMP/lb-$VERSION/deploy/lb-self-update.sh" /usr/local/sbin/lb-self-update
+    install -m 644 "$TMP/lb-$VERSION/deploy/lb-update.path" /etc/systemd/system/lb-update.path
+    install -m 644 "$TMP/lb-$VERSION/deploy/lb-update.service" /etc/systemd/system/lb-update.service
+    UPDATE_HELPER=1
+fi
 PREV="$(readlink /opt/lb/current 2>/dev/null || true)"
 ln -sfn "$RELEASE" /opt/lb/current.new && mv -T /opt/lb/current.new /opt/lb/current
 ln -sf /opt/lb/current/lb /usr/local/sbin/lb
@@ -55,12 +62,16 @@ fi
 
 systemctl daemon-reload
 systemctl enable lb >/dev/null 2>&1
+[ -n "${UPDATE_HELPER:-}" ] && systemctl enable --now lb-update.path >/dev/null 2>&1
+# Keep the version that was running, for "Roll back" in the panel.
+[ -n "$PREV" ] && [ "$PREV" != "$RELEASE" ] && ln -sfn "$PREV" /opt/lb/previous
 systemctl restart lb
 sleep 2
 if systemctl is-active --quiet lb; then
     say "load balancer running ($VERSION)"
-    [ -n "$PREV" ] && echo "    previous version kept: $PREV"
+    if [ -n "$PREV" ]; then echo "    previous version kept: $PREV"; fi
 else
     journalctl -u lb -n 20 --no-pager
     die "the service did not start"
 fi
+exit 0

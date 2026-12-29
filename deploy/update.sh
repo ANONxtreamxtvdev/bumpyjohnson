@@ -84,6 +84,16 @@ backup_db "$VERSION"
 say "switching $OLD -> $VERSION"
 install -m 755 "$RELEASE/deploy/panelctl-wrapper.sh" /usr/local/bin/panelctl
 install -m 755 "$RELEASE/deploy/update.sh" /usr/local/sbin/panel-update
+# Firewall requests from the panel (opening the LB port to a new load
+# balancer): a root helper watched by a systemd path unit.
+if [ -f "$RELEASE/deploy/panel-firewall.sh" ]; then
+    install -m 755 "$RELEASE/deploy/panel-firewall.sh" /usr/local/sbin/panel-firewall
+    install -m 644 "$RELEASE/deploy/panel-firewall.service" /etc/systemd/system/panel-firewall.service
+    install -m 644 "$RELEASE/deploy/panel-firewall.path" /etc/systemd/system/panel-firewall.path
+    install -d -m 750 -o panel -g panel /var/lib/panel/firewall
+    systemctl daemon-reload
+    systemctl enable --now panel-firewall.path >/dev/null 2>&1 || true
+fi
 switch_to "$VERSION"
 if healthy; then
     say "running $VERSION (previous: $OLD; undo with: panel-update --rollback)"

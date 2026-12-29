@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply firewall requests from the panel (load-balancer port only)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/panel-firewall
