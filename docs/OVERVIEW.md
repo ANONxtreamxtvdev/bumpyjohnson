@@ -13,7 +13,7 @@ to the audit trail was designed for the attacks older panels fell to.
 | **0** | ffmpeg processes for plain TS and HLS channels |
 | **1×** | source pull per channel per load balancer, whatever the viewer count |
 | **~0.02 s** | to first byte on a warm channel (lab test), starting on a keyframe |
-| **150+** | automated tests, each on its own throwaway database |
+| **175+** | automated tests, each on its own throwaway database |
 
 ---
 
@@ -38,6 +38,14 @@ flowchart LR
   writes the same segments to disk.
 - An always-on channel runs on one load balancer, not on all of them; viewers
   join the copy that is already running.
+- Keyframes are found in the picture data itself (H.264, H.265, MPEG-2), not
+  only from the stream's flags, so viewers start on a clean picture even from
+  sources that never set them.
+- **Pull through another load balancer:** a channel can name a parent; the
+  others fetch it from that one, so the source sees a single connection. If
+  the parent goes away, they fall back to the source directly.
+- **Audio delay for lip-sync,** up to ±2 s per channel, applied to the
+  timestamps as packets pass through. Still no ffmpeg.
 
 | Concern | Process per channel (classic) | Native relay (this panel) |
 |---|---|---|
@@ -85,6 +93,10 @@ balancer holds only its own key and may ask main a few narrow questions.
   network chart, lines watching now and lines expiring soon.
 - **Backups:** daily database backups kept for the number of days you choose;
   back up now, download or delete from the panel.
+- **Automatic load-balancer updates** once a day at an hour you choose, one at
+  a time; one that fails waits for an admin.
+- **Watch in the panel:** channels, films and episodes play in the browser
+  through a short-lived preview pass, checked like a line's login.
 
 ---
 
@@ -92,11 +104,13 @@ balancer holds only its own key and may ask main a few narrow questions.
 
 | Layer | What it does |
 |---|---|
-| **Sign-in** | Argon2id password hashes, TOTP two-factor with single-use backup codes, per-admin and global IP allowlists, slowdowns then blocks on wrong passwords. Resellers have a separate sign-in that can never reach admin routes. |
+| **Sign-in** | Argon2id password hashes, TOTP two-factor with single-use backup codes, per-admin and global IP allowlists, slowdowns then blocks on wrong passwords. Resellers have a separate sign-in that can never reach admin routes. "Trust this browser" skips the code for a set number of days, only from an allowed address, and is forgotten if the password or two-factor changes. |
 | **Secrets at rest** | Line passwords, stream sources, guide URLs and 2FA secrets are AES-256-GCM encrypted. The key lives in a root-only file, so a database dump alone reveals nothing. Lists show only a source's host. |
 | **Audit trail** | Every change and every refused attempt is logged. Rows are chained with SHA-256 and the database refuses UPDATE and DELETE, so `panelctl audit verify` detects edited, removed or inserted rows, even by someone with full database rights. |
 | **SQL** | Every query is checked against the real schema at compile time (sqlx). Queries built from strings are refused by the build, which rules out the injection class older panels shipped with. |
 | **Automatic blocking** | Password guessing and request floods block an address for longer each repeat: 15 min, 1 h, 6 h, 1 day, 1 week. Every load balancer gets the list within seconds. Trusted lines, shared mobile addresses and a never-block list are protected; blocking never alters a line. Flood blocks record what the address asked for most. |
+| **Networks and ISP lock** | Block a whole provider by its network (AS number). Lines can be locked to the internet provider they first use; resellers can reset the lock on their own lines. Network lookups use a local database file and never leave the server. |
+| **Possible restreamers** | Lines that look like servers (hosting networks, tools such as ffmpeg or curl, connections open 12+ hours, round-the-clock viewing, many addresses) are listed with their reasons. Nothing changes automatically; trusted lines are left out. |
 | **Under attack** | One switch tightens every limit at once, pauses free trials and shows a banner until it's turned off. Also available from SSH. |
 | **Outbound fetches** | Playlist and guide downloads refuse loopback and private networks, so the panel can't be used to probe its own server. Size caps on everything downloaded. |
 | **Service sandbox** | Both services run as no-login users under systemd with `ProtectSystem=strict`, `NoNewPrivileges`, `MemoryDenyWriteExecute` and a system-call filter. |
@@ -113,10 +127,11 @@ balancer holds only its own key and may ask main a few narrow questions.
 - **Load balancers:** signed link to main, relay without ffmpeg, HLS, connection limits, automatic blocking, under-attack switch, Servers screen; added and updated from the panel.
 - **Providers:** Xtream and M3U accounts with their expiry, connections and channel lists; search every provider at once, test a link, use it as a channel's main or backup source; alerts for expiring or failing providers.
 - **Dashboard and backups:** live server cards and network chart; daily database backups with retention.
-- **Channels at scale:** pages of up to 500, select all matching, bulk edit and delete, uptime, logos, guide marks and measured stream info.
+- **Channels at scale:** pages of up to 500, select all matching, bulk edit and delete, uptime, logos, guide marks, measured stream info and a quality filter (SD to 4K).
 - **Guide and transcoding:** XMLTV import with matching; ffmpeg only for chosen channels.
-- **XUI import:** choose the parts, preview first; resellers keep their passwords.
-- **Films, series, catch-up:** relayed with seeking or copied to the load balancer; catch-up recording per channel.
+- **XUI import:** choose the parts, preview first; resellers keep their passwords; channels keep their old servers' places until new load balancers fill them.
+- **Films, series, catch-up:** relayed with seeking or copied to the load balancer; catch-up recording per channel; bulk import from a provider or playlist, kept in sync on a schedule; a watch folder on each load balancer turns video files into films and episodes.
+- **Guide matching:** forgiving EPG id matching and a picker with search and upcoming programmes.
 
 ---
 
